@@ -2,17 +2,32 @@ const { randomUUID } = require('crypto');
 const path = require('path');
 const Project = require('../models/Project');
 const ProjectUpdate = require('../models/ProjectUpdate');
-const hedera = require('../services/hedera'); // adapté
+const hedera = require('../services/hedera');
 const User = require('../models/User');
 
 function generateId() {
   return randomUUID();
 }
 
+// CORRECTION: Fonction pour générer des URLs absolues
+function getAbsoluteImageUrl(filename) {
+  const baseUrl = process.env.BASE_URL || 'http://localhost:3000';
+  return `${baseUrl}/uploads/${path.basename(filename)}`;
+}
+
 async function listProjects(req, res) {
   try {
     const projects = await Project.find().sort({ createdAt: -1 }).lean();
-    res.json(projects);
+    
+    // CORRECTION: Convertir les URLs relatives en absolues
+    const projectsWithAbsoluteUrls = projects.map(project => ({
+      ...project,
+      imageUrls: project.imageUrls.map(url => 
+        url.startsWith('http') ? url : getAbsoluteImageUrl(url)
+      )
+    }));
+    
+    res.json(projectsWithAbsoluteUrls);
   } catch (err) {
     console.error('listProjects', err);
     res.status(500).json({ success: false, error: err.message });
@@ -23,8 +38,24 @@ async function getProject(req, res) {
   try {
     const project = await Project.findOne({ id: req.params.id }).lean();
     if (!project) return res.status(404).json({ success: false, error: 'Project not found' });
+    
     const updates = await ProjectUpdate.find({ projectId: project.id }).sort({ createdAt: -1 }).lean();
-    res.json({ ...project, updates });
+    
+    // CORRECTION: Convertir les URLs relatives en absolues
+    const projectWithAbsoluteUrls = {
+      ...project,
+      imageUrls: project.imageUrls.map(url => 
+        url.startsWith('http') ? url : getAbsoluteImageUrl(url)
+      ),
+      updates: updates.map(update => ({
+        ...update,
+        images: update.images.map(url => 
+          url.startsWith('http') ? url : getAbsoluteImageUrl(url)
+        )
+      }))
+    };
+    
+    res.json(projectWithAbsoluteUrls);
   } catch (err) {
     console.error('getProject', err);
     res.status(500).json({ success: false, error: err.message });
@@ -52,7 +83,7 @@ async function createProject(req, res) {
       return res.status(400).json({ success: false, error: 'Missing fields' });
     }
 
-    // Create Hedera token (wrap your service)
+    // Create Hedera token
     const totalTokens = Math.round(Number(totalInvestmentNeeded) / 100);
     const tokenSymbol = `AGRO${(cropType || 'X').toString().substring(0, 4).toUpperCase()}`;
     const tokenName = `${title} - ${cropType}`;
@@ -65,12 +96,12 @@ async function createProject(req, res) {
       maxSupply: totalTokens
     });
 
-    // Build imagePaths from uploaded files
+    // CORRECTION: Générer des URLs absolues pour les images
     const imageUrls = [];
     if (req.files && req.files.length > 0) {
       req.files.forEach(file => {
-        // Expose relative path (/uploads/filename)
-        imageUrls.push(`/uploads/${path.basename(file.path)}`);
+        // Utiliser des URLs absolues au lieu de chemins relatifs
+        imageUrls.push(getAbsoluteImageUrl(file.filename));
       });
     }
 
@@ -100,12 +131,16 @@ async function createProject(req, res) {
 
     await projectDoc.save();
 
-    // Optionally link to user's created project list (if you keep references)
-    // await User.updateOne({ id: farmerId }, { $push: { projects: id } });
-
     console.info('✅ Projet créé avec succès:', projectDoc.id);
 
-    return res.status(201).json({ success: true, project: projectDoc.toObject(), token: tokenRes });
+    return res.status(201).json({ 
+      success: true, 
+      project: {
+        ...projectDoc.toObject(),
+        imageUrls // Déjà en URLs absolues
+      }, 
+      token: tokenRes 
+    });
   } catch (err) {
     console.error('createProject error', err);
     res.status(500).json({ success: false, error: err.message });
@@ -116,10 +151,13 @@ async function addProjectUpdate(req, res) {
   try {
     const { id } = req.params;
     const { title, description, type = 'update' } = req.body;
+    
+    // CORRECTION: Générer des URLs absolues pour les images des mises à jour
     const images = [];
-
     if (req.files && req.files.length > 0) {
-      req.files.forEach(file => images.push(`/uploads/${path.basename(file.path)}`));
+      req.files.forEach(file => {
+        images.push(getAbsoluteImageUrl(file.filename));
+      });
     }
 
     const project = await Project.findOne({ id });
@@ -135,7 +173,14 @@ async function addProjectUpdate(req, res) {
     });
 
     await update.save();
-    res.json({ success: true, update: update.toObject() });
+    
+    res.json({ 
+      success: true, 
+      update: {
+        ...update.toObject(),
+        images // Déjà en URLs absolues
+      } 
+    });
   } catch (err) {
     console.error('addProjectUpdate', err);
     res.status(500).json({ success: false, error: err.message });

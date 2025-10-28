@@ -9,6 +9,7 @@ const logger = require('./utils/logger');
 const path = require('path');
 const connectDb = require('./config/db');
 const seed = require('./seed/seed');
+const mongoose = require('mongoose');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -65,16 +66,13 @@ app.use((err, req, res, next) => {
   });
 });
 
-// ✅ Fonction de démarrage asynchrone
-async function startServer() {
+// ✅ Connexion MongoDB dès le démarrage
+(async () => {
   try {
     console.log('🔗 Connexion à la base de données...');
-    
-    // Attendre la connexion à MongoDB
     await connectDb();
     console.log('✅ MongoDB connecté avec succès');
 
-    // Exécuter le seed APRÈS la connexion si demandé
     if (process.env.RUN_SEED === 'true') {
       console.log('🌱 Exécution du seed...');
       try {
@@ -82,38 +80,29 @@ async function startServer() {
         console.log('✅ Seed terminé avec succès');
       } catch (seedError) {
         console.error('❌ Erreur lors du seed:', seedError);
-        // Ne pas arrêter le serveur en cas d'erreur de seed
       }
     } else {
-      console.log('ℹ️  Seed non exécuté (RUN_SEED != true)');
+      console.log('ℹ️ Seed non exécuté (RUN_SEED != true)');
     }
 
-    // Démarrer le serveur
-    app.listen(PORT, '0.0.0.0', () => {
-      logger.info(`🚀 AgroDash backend démarré sur le port ${PORT}`);
-      console.log(`✅ Backend opérationnel sur http://localhost:${PORT}`);
-      console.log(`🔍 Health check: http://localhost:${PORT}/health`);
-      
-      if (process.env.RUN_SEED === 'true') {
-        console.log('\n📋 Comptes de test créés:');
-        console.log('   👨‍🌾 Agriculteur 1: jean.dupont@agridash.com / farmer123');
-        console.log('   👩‍🌾 Agriculteur 2: marie.laurent@agridash.com / farmer123');
-        console.log('   👨‍💼 Investisseur 1: sophie.martin@agridash.com / investor123');
-        console.log('   👩‍💼 Investisseur 2: pierre.dubois@agridash.com / investor123');
-        console.log('   🛠️  Admin: admin@agridash.com / admin123');
-      }
-    });
+    // ⚙️ Exécution locale uniquement
+    if (process.env.VERCEL !== '1') {
+      app.listen(PORT, '0.0.0.0', () => {
+        logger.info(`🚀 AgroDash backend démarré sur le port ${PORT}`);
+        console.log(`✅ Backend opérationnel sur http://localhost:${PORT}`);
+        console.log(`🔍 Health check: http://localhost:${PORT}/health`);
+      });
+    }
 
   } catch (error) {
     console.error('❌ Erreur critique lors du démarrage:', error);
     process.exit(1);
   }
-}
+})();
 
-// Gestion propre de la fermeture
+// ✅ Gestion propre de la fermeture
 process.on('SIGINT', async () => {
   console.log('\n🛑 Arrêt du serveur...');
-  const mongoose = require('mongoose');
   await mongoose.connection.close();
   console.log('✅ Connexion MongoDB fermée');
   process.exit(0);
@@ -121,11 +110,10 @@ process.on('SIGINT', async () => {
 
 process.on('SIGTERM', async () => {
   console.log('\n🛑 Arrêt du serveur (SIGTERM)...');
-  const mongoose = require('mongoose');
   await mongoose.connection.close();
   console.log('✅ Connexion MongoDB fermée');
   process.exit(0);
 });
 
-// Démarrer l'application
-startServer();
+// ✅ Export requis pour Vercel
+module.exports = app;
