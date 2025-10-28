@@ -4,6 +4,8 @@ const User = require('../models/User');
 const Investment = require('../models/Investment');
 const { generateToken } = require('../middleware/auth');
 const hederaService = require('../services/hedera');
+const sendEmail = require('../services/emailService');
+
 
 const SALT_ROUNDS = 10;
 
@@ -110,7 +112,74 @@ async function register(req, res) {
     // Ne pas envoyer la clé privée au frontend
     delete userObj.password;
     delete userObj.hederaPrivateKey;
-    
+
+    // Envoi de l'email de bienvenue ADAPTÉ À AgroSense
+    try {
+      await sendEmail({
+        to: email,
+        subject: 'Bienvenue sur AgroSense - Votre compte a été créé',
+        text: `Bienvenue ${name} sur AgroSense, la plateforme d'investissement agricole innovante.`,
+        html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <div style="background: linear-gradient(135deg, #4CAF50, #2E7D32); padding: 30px; text-align: center; color: white;">
+            <h1 style="margin: 0; font-size: 28px;">🌱 AgroSense</h1>
+            <p style="margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;">Investissement Agricole Intelligent</p>
+          </div>
+          
+          <div style="padding: 30px; background: #f9f9f9;">
+            <h2 style="color: #2E7D32; margin-bottom: 20px;">Bienvenue ${name} !</h2>
+            
+            <p style="color: #333; line-height: 1.6;">
+              Votre compte a été créé avec succès sur AgroSense. 
+              Vous faites maintenant partie de notre communauté d'${role === 'investor' ? 'investisseurs' : 'agriculteurs'} 
+              dédiée à révolutionner l'agriculture grâce à la blockchain.
+            </p>
+            
+            <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #4CAF50; margin: 20px 0;">
+              <h3 style="color: #2E7D32; margin-top: 0;">Informations de votre compte :</h3>
+              <ul style="color: #333; line-height: 1.8;">
+                <li><strong>Nom complet :</strong> ${name}</li>
+                <li><strong>Email :</strong> ${email}</li>
+                <li><strong>Rôle :</strong> ${role === 'investor' ? 'Investisseur' : 'Agriculteur'}</li>
+                ${phone ? `<li><strong>Téléphone :</strong> ${phone}</li>` : ''}
+                ${location ? `<li><strong>Localisation :</strong> ${location}</li>` : ''}
+                <li><strong>Compte Blockchain :</strong> https://hashscan.io/testnet/account/${hederaAccount.accountId}</li>
+                <li><strong>Lien de votre compte sur hashcan :</strong> ${hederaAccount.accountId}</li>
+                https://hashscan.io/testnet/account/0.0.7153594
+                <li><strong>Solde initial :</strong> ${role === 'investor' ? '100,000 FCFA' : '0 FCFA'}</li>
+              </ul>
+            </div>
+            
+            <div style="background: #E8F5E8; padding: 20px; border-radius: 8px; margin: 20px 0;">
+              <h4 style="color: #2E7D32; margin-top: 0;">🎯 Prochaines étapes :</h4>
+              <ul style="color: #333; line-height: 1.6;">
+                ${role === 'investor' 
+                  ? '<li>Explorez les projets agricoles disponibles</li><li>Investissez dans des cultures prometteuses</li><li>Suivez vos rendements en temps réel</li>' 
+                  : '<li>Créez votre premier projet agricole</li><li>Attirez des investisseurs</li><li>Partagez les progrès de vos cultures</li>'
+                }
+              </ul>
+            </div>
+            
+            <p style="color: #666; font-size: 14px; text-align: center;">
+              Si vous n'avez pas créé ce compte, veuillez nous contacter immédiatement.
+            </p>
+          </div>
+          
+          <div style="background: #333; padding: 20px; text-align: center; color: white;">
+            <p style="margin: 0; font-size: 14px;">
+              © 2025 AgroSense. Tous droits réservés.<br>
+              <span style="opacity: 0.7;">Investissez dans l'agriculture de demain, aujourd'hui.</span>
+            </p>
+          </div>
+        </div>
+        `
+      });
+      console.log(`✅ Email de bienvenue envoyé à ${email}`);
+    } catch (emailError) {
+      console.error('❌ Erreur envoi email:', emailError);
+      // Ne pas bloquer l'inscription si l'email échoue
+    }
+
     res.status(201).json({ 
       success: true, 
       user: userObj, 

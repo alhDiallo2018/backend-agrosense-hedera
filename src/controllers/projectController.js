@@ -11,7 +11,7 @@ function generateId() {
 
 // CORRECTION: Fonction pour générer des URLs absolues
 function getAbsoluteImageUrl(filename) {
-  const baseUrl = process.env.BASE_URL || 'http://localhost:3000';
+  const baseUrl = process.env.BASE_URL || 'https://backend-agrosense-hedera.onrender.com';
   return `${baseUrl}/uploads/${path.basename(filename)}`;
 }
 
