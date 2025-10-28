@@ -1,0 +1,74 @@
+# Fichier .gitignore pour projet JavaScript/Node.js
+
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Environnement
+# .env
+.env.local
+.env.development
+.env.test
+.env.production
+.env*.local
+
+# Fichiers de build
+dist/
+build/
+.out/
+.next/
+
+# Cache
+.cache/
+.temp/
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Système
+.DS_Store
+Thumbs.db
+
+# IDE/Editeurs
+.idea/
+.vscode/
+*.swp
+*.swo
+*.swn
+*.swm
+*.un~
+
+# Tests
+coverage/
+.nyc_output/
+
+# Configurations diverses
+*.pid
+*.seed
+*.pid.lock
+
+# Fichiers de package managers
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Fichiers système macOS
+._*
+
+# Fichiers temporaires
+*.tmp
+*.bak
+~$*
+
+# Fichiers de debug
+debug/
+*.debug
+
+# Fichiers de déploiement
+*.zip
+*.tar.gz

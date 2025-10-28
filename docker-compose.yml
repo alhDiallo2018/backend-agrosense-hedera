@@ -1,0 +1,14 @@
+version: '3.8'
+services:
+  agridash-backend:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - API_KEY=${API_KEY}
+      - OPERATOR_ID=${OPERATOR_ID}
+      - OPERATOR_KEY=${OPERATOR_KEY}
+      - MIRROR_NODE_BASE=${MIRROR_NODE_BASE}
+    restart: unless-stopped
